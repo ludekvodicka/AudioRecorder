@@ -88,6 +88,8 @@ class TranscriptionJob:
                 raise RuntimeError(
                     'A saved transcription job has different audio or settings. '
                     'Restore the settings or review the .transcription.json before retrying.')
+            if data['stage'] == 'empty':
+                raise EmptyTranscript()
             if data['stage'].startswith('submitting_'):
                 raise RuntimeError(
                     'The previous request may have reached Soniox before it was saved. '
@@ -109,10 +111,22 @@ class CheckpointError(RuntimeError):
     """The checkpoint cannot safely identify a resumable provider job."""
 
 
+NO_SPEECH = 'No speech found'
+
+
+class EmptyTranscript(RuntimeError):
+    """Soniox finished the job and found no speech; the checkpoint records it as final."""
+
+    def __init__(self):
+        super().__init__(
+            'Soniox found no speech in the recording. '
+            'Delete the .transcription.json to transcribe it again.')
+
+
 def validate_checkpoint(data):
     stages = {
         'new', 'uploaded', 'submitting_original_id', 'polling_original_id',
-        'submitting_translation_id', 'polling_translation_id', 'completed',
+        'submitting_translation_id', 'polling_translation_id', 'completed', 'empty',
     }
     invalid = CheckpointError(
         'Saved job state is invalid; review the .transcription.json before retrying.')
@@ -141,7 +155,7 @@ def validate_checkpoint(data):
     if stage != 'new' and not data.get('file_id'):
         raise invalid
     if stage in {'polling_original_id', 'submitting_translation_id',
-                 'polling_translation_id', 'completed'} and not data.get('original_id'):
+                 'polling_translation_id', 'completed', 'empty'} and not data.get('original_id'):
         raise invalid
     if stage == 'polling_translation_id' and not data.get('translation_id'):
         raise invalid
@@ -175,4 +189,6 @@ def checkpoint_status(audio_path):
         return 'Job state unreadable — review before retrying'
     if data['stage'].startswith('submitting_'):
         return 'Request status unknown — review before retrying'
+    if data['stage'] == 'empty':
+        return NO_SPEECH
     return 'Saved job — click Resume'

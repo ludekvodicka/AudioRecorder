@@ -85,6 +85,7 @@ Each row offers one action for its state:
 |---|---|---|
 | New recording | Not transcribed | **Transcribe** |
 | Interrupted Soniox job | Interrupted | **Resume** |
+| Soniox found no speech | No speech | none; delete the `.transcription.json` to transcribe it again |
 | Queued or running | Queued, Uploading audio, Transcribing… | none, the row shows progress |
 | Done | Transcribed | **Open** the transcript |
 | Failed | Failed, with **See details** | **Retry** |
@@ -120,6 +121,21 @@ to read the transcript and write a summary beside it as `.summary.md`. It asks b
 overwrites an existing summary. The prompt is the `summary_prompt` value in the configuration
 file, so you can ask for any shape of summary. Without the CLI the action reports that plainly
 and nothing else breaks.
+
+With several Claude logins on one machine, an account broker can pick the login for each
+summary. Put its command line in `account_broker_command` in the configuration file, with the
+placeholders `{caller}` (filled with `MeetingRecorder`) and `{purpose}` (filled with
+`background`); quotes inside the JSON string are written `\"`. Before each summary the app
+runs that line through the system shell and starts `claude` with the environment the answer
+names; it reuses an answer for the time the answer states. While the value is empty nothing
+runs, and a broker that fails, times out after 10 seconds or prints something unreadable
+leaves the summary on the default login. With `AUDIORECORDER_LOG=info` the log shows
+`account broker: <account>` or the reason there was no answer. For example, [Jamat](https://github.com/ludekvodicka/jamat) shows the line to copy in
+Tools > Usage > Callers:
+
+```text
+node "<home>/.claude/skills/appjamat-v3/scripts/jamat-v3.mjs" --config-identity <id> --channel <channel> accounts pick --caller {caller} --purpose {purpose}
+```
 
 ### Subtitles a call as it happens
 
@@ -372,7 +388,8 @@ status, and installs the agent skill for Claude Code and Codex. See
 [Control it from an AI agent or a script](#control-it-from-an-ai-agent-or-a-script).
 
 Not in the dialog, only in the configuration file: `summary_prompt`, the instruction given to
-the Claude CLI for **Clean up with AI**. The Translate, Speakers and Slides buttons remember
+the Claude CLI for **Clean up with AI**, and `account_broker_command`, the optional
+[account broker](#summarizes) of that run. The Translate, Speakers and Slides buttons remember
 their last state; Dictation starts off.
 
 ## What works where
@@ -433,9 +450,9 @@ Unless a release explicitly says it is notarized, its builds are unsigned. Check
 of your download against `SHA256SUMS.txt` in the same release before running it:
 
 ```sh
-sha256sum Meeting-Recorder-0.9.0-x64.exe                    # Linux or Git Bash
-shasum -a 256 Meeting-Recorder-0.9.0-arm64.dmg              # macOS
-certutil -hashfile Meeting-Recorder-0.9.0-x64.exe SHA256    # Windows Command Prompt
+sha256sum Meeting-Recorder-0.10.0-x64.exe                    # Linux or Git Bash
+shasum -a 256 Meeting-Recorder-0.10.0-arm64.dmg              # macOS
+certutil -hashfile Meeting-Recorder-0.10.0-x64.exe SHA256    # Windows Command Prompt
 ```
 
 - **Windows** - a single `.exe`, or the same executable in a `.zip`. SmartScreen will warn

@@ -4,7 +4,7 @@ import os
 from dataclasses import dataclass
 
 from audiorecorder.transcription.client import SonioxClient
-from audiorecorder.transcription.jobs import TranscriptionJob, atomic_write
+from audiorecorder.transcription.jobs import EmptyTranscript, TranscriptionJob, atomic_write
 from audiorecorder.transcription.markdown import (
     detect_dominant_language,
     language_name,
@@ -56,7 +56,7 @@ class TranscriptionService:
                 file_id = self.client.upload_file(self.audio_path)
                 job.save(state, file_id=file_id, stage="uploaded")
 
-            def transcribe(key, **kwargs):
+            def transcribe(key, *, empty, **kwargs):
                 transcription_id = state.get(key)
                 if not transcription_id:
                     # A crash/timeout during POST is ambiguous. Persist intent first;
@@ -70,16 +70,27 @@ class TranscriptionService:
                 self.progress("Fetching transcript...")
                 tokens = self.client.get_transcript(transcription_id)
                 if not any(t.get("text", "").strip() for t in tokens):
-                    raise RuntimeError("Soniox returned an empty transcript")
+                    empty()
                 return tokens
 
+            def no_speech():
+                # A finished job without speech is a result: the checkpoint says so, so external
+                # readers of the folder see it as final, and no retry pays for it again.
+                job.save(state, stage="empty")
+                job.discard_lock()
+                raise EmptyTranscript()
+
+            def empty_translation():
+                raise RuntimeError("Soniox returned an empty translation")
+
             self.progress("Transcribing...")
-            tokens = transcribe("original_id", translate=False)
+            tokens = transcribe("original_id", empty=no_speech, translate=False)
             detected_lang = detect_dominant_language(tokens, fallback=self.options.primary_language)
             target = self.options.primary_language
             if self.options.enable_translation and detected_lang != target:
                 self.progress(f"Translating to {language_name(target)}...")
-                translated = transcribe("translation_id", translate=True, target=target)
+                translated = transcribe("translation_id", empty=empty_translation,
+                                        translate=True, target=target)
                 document = render_transcript_with_translation(
                     tokens, translated, source_name=os.path.basename(self.audio_path),
                     original_lang=detected_lang, translation_lang=target,

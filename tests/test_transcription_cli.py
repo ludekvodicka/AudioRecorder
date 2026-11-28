@@ -49,8 +49,19 @@ def test_success(audio, provider, capsys):
     assert not list(audio.parent.glob("*.transcribing"))
 
 
-def test_empty_response_not_published(audio, provider, monkeypatch):
+def test_empty_response_not_published(audio, provider, monkeypatch, capsys):
     monkeypatch.setattr(SonioxClient, "get_transcript", lambda self, job: [])
+    assert cli.main([str(audio), "--json"]) == 1
+    assert json.loads(capsys.readouterr().err.splitlines()[-1])["status"] == "empty"
+    assert not audio.with_suffix(".md").exists()
+    assert json.loads(audio.with_suffix(".transcription.json").read_text())["stage"] == "empty"
+
+
+def test_empty_result_is_final_without_another_paid_job(audio, provider, monkeypatch):
+    monkeypatch.setattr(SonioxClient, "get_transcript", lambda self, job: [])
+    assert cli.main([str(audio)]) == 1
+    for name in ("upload_file", "create_transcription", "poll_status", "get_transcript"):
+        monkeypatch.setattr(SonioxClient, name, lambda *args, **kw: pytest.fail("provider call"))
     assert cli.main([str(audio)]) == 1
     assert not audio.with_suffix(".md").exists()
 

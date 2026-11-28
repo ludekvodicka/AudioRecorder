@@ -24,6 +24,15 @@ Transcript publication is the success commit point. If writing the final complet
 fails after publication, the operation still succeeds: the earlier checkpoint retains remote
 IDs, and another invocation preserves/skips the existing transcript.
 
+A finished job in which Soniox found no speech is a result, not a failure: the checkpoint gets
+the final stage `empty`, the lock is discarded and `EmptyTranscript` is raised. Another
+invocation raises it again without any provider call, so no retry pays for the same job;
+deleting the `.transcription.json` allows a new job. The CLI exits with status `empty`. The GUI
+worker reports a completion without output, so no error dialog opens: the row shows the neutral
+chip No speech without an action, and the status bar says "No speech found". Other readers of the
+recording folder take the stage as the final outcome. An empty
+translation of a nonempty original stays an error.
+
 ## File operations
 
 `RecordingManager` owns move, rename and delete, including every sidecar in

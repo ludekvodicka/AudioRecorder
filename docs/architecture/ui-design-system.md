@@ -43,11 +43,11 @@ records how it maps onto Qt.
 
 - **Status chip** from the row state, first match wins: failed → Failed (with See details),
   queued → Queued, busy cleanup → Cleaning up, busy transcription → the worker's phase with a
-  spinning icon, transcribed → Transcribed, saved Soniox job → Interrupted, other checkpoint
-  text → Needs review, else Not transcribed.
+  spinning icon, transcribed → Transcribed, no speech found → No speech, saved Soniox job →
+  Interrupted, other checkpoint text → Needs review, else Not transcribed.
 - **One primary action:** Retry after a failure (it repeats the failed kind), Open when
-  transcribed, Resume for a saved job, else Transcribe. A busy row has none, and its ⋯ menu is
-  disabled with a tooltip.
+  transcribed, none for No speech, Resume for a saved job, else Transcribe. A busy row has none,
+  and its ⋯ menu is disabled with a tooltip.
 - **⋯ menu:** Clean up with AI (only when transcribed), Open folder, Copy folder name (only for
   a recording in its own folder), Move to folder, Delete.
 - **Output badges** for `.md`, `.summary.md`, `.live.md` and `.speakers.md` come from

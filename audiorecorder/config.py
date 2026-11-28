@@ -45,6 +45,9 @@ DEFAULTS = {
     "system_volume": 1.0,
     "mic_volume": 1.0,
     "summary_prompt": DEFAULT_SUMMARY_PROMPT,
+    # A command line with {caller} and {purpose} that names the Claude account of a summary
+    # run (see transcription.account_broker). Empty calls nothing.
+    "account_broker_command": "",
     # Live translated subtitles during a recording. Off by default: it bills realtime
     # minutes for the whole call, on top of the transcription that follows it.
     "rts_translate": False,
@@ -111,6 +114,8 @@ def validated_config(stored):
     for key in ("system_source_name", "mic_source_name"):
         if cfg[key] is not None and not isinstance(cfg[key], str):
             cfg[key] = None
+    if not isinstance(cfg["account_broker_command"], str):
+        cfg["account_broker_command"] = ""
     if not isinstance(cfg["output_dir"], str) or not cfg["output_dir"].strip():
         cfg["output_dir"] = DEFAULTS["output_dir"]
     cfg["slide_tuning"] = SlideTuning.from_config(cfg["slide_tuning"]).to_config()

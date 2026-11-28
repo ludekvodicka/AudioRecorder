@@ -21,6 +21,7 @@ from PyQt6.QtWidgets import (
 )
 
 from audiorecorder.recordings.manager import SLIDES
+from audiorecorder.transcription.jobs import NO_SPEECH
 from audiorecorder.ui import icons, theme
 from audiorecorder.ui.widgets import BusyBar, Chip, ElidedLabel, fade, set_prop, spaced
 
@@ -193,6 +194,8 @@ class RecordingItemWidget(QFrame):
             return ("Retry", "rotate-ccw", "secondary")
         if self.recording.is_transcribed:
             return ("Open", "file-text", "secondary")
+        if self.recording.transcription_status == NO_SPEECH:
+            return None
         if self.recording.transcription_status:
             return ("Resume", "audio-lines", "accentSoft")
         return ("Transcribe", "audio-lines", "accentSoft")
@@ -210,6 +213,10 @@ class RecordingItemWidget(QFrame):
         if self.recording.is_transcribed:
             return ("success", "check", "Transcribed", False, "")
         status = self.recording.transcription_status
+        if status == NO_SPEECH:
+            return ("neutral", "mic-off", "No speech", False,
+                    "Soniox found no speech. "
+                    "Delete the .transcription.json to transcribe it again.")
         if status.startswith("Saved job"):
             return ("warning", "circle-pause", "Interrupted", False, status)
         if status:

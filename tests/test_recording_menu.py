@@ -9,12 +9,13 @@ from audiorecorder.recordings.manager import SLIDES, Recording
 from audiorecorder.ui.recording_list import RecordingItemWidget
 
 
-def row(folder="Q:/out/2026-11-04 10-00-00 - Weekly sync", outputs=()):
+def row(folder="Q:/out/2026-11-04 10-00-00 - Weekly sync", outputs=(), status=""):
     name = "2026-11-04 10-00-00 - Weekly sync"
     path = f"{folder}/{name}.m4a" if folder else f"Q:/out/{name}.m4a"
     return RecordingItemWidget(Recording(
         path=path, name=name, date=datetime(2026, 11, 4, 10), duration_seconds=60,
-        is_transcribed=False, transcript_path="", outputs=outputs, folder=folder))
+        is_transcribed=False, transcript_path="", outputs=outputs, folder=folder,
+        transcription_status=status))
 
 
 def actions(widget):
@@ -34,6 +35,14 @@ def test_the_menu_opens_the_folder_and_copies_its_name(app):
     menu["Copy folder name"].trigger()
 
     assert opened == copied == ["Q:/out/2026-11-04 10-00-00 - Weekly sync"]
+
+
+def test_a_recording_without_speech_is_no_failure_and_offers_no_action(app):
+    from audiorecorder.transcription.jobs import NO_SPEECH
+
+    widget = row(status=NO_SPEECH)
+    assert widget._status()[2] == "No speech"
+    assert widget._primary_action() is None
 
 
 def test_a_recording_without_a_folder_opens_its_directory_and_cannot_copy(app):

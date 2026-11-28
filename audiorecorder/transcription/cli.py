@@ -7,6 +7,7 @@ from pathlib import Path
 
 from audiorecorder import secrets
 from audiorecorder.config import load_config
+from audiorecorder.transcription.jobs import EmptyTranscript
 from audiorecorder.transcription.service import TranscriptionOptions, TranscriptionService
 from audiorecorder.version import __version__
 
@@ -56,6 +57,8 @@ def main(argv=None):
         )
         try:
             service.run()
+        except EmptyTranscript as exc:
+            return result("empty", 1, str(exc))
         except Exception:
             # Provider exceptions may include sensitive response data.
             return result("error", 1, "Soniox transcription failed; no output published")

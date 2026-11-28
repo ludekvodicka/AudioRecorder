@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -7,6 +8,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, pyqtSignal
 
 from audiorecorder.platform_tools import find_executable
+from audiorecorder.transcription import account_broker
 from audiorecorder.transcription.jobs import atomic_write
 
 _SYSTEM_PROMPT = (
@@ -26,15 +28,33 @@ def _get_startupinfo():
     return si
 
 
+def _parse_result(stdout):
+    """The reply, error flag and usage presence of `claude -p --output-format json`; output
+    that is no result object is read as plain text."""
+    try:
+        document = json.loads(stdout)
+    except ValueError:
+        return stdout.strip(), False, False
+    if not isinstance(document, dict) or not isinstance(document.get("result"), str):
+        return stdout.strip(), False, False
+    usage = document.get("modelUsage")
+    return (
+        document["result"].strip(),
+        document.get("is_error") is True,
+        isinstance(usage, dict) and bool(usage),
+    )
+
+
 class CleanupWorker(QObject):
     progress = pyqtSignal(str)
     completed = pyqtSignal(str)
     error = pyqtSignal(str)
 
-    def __init__(self, transcript_path, prompt_template):
+    def __init__(self, transcript_path, prompt_template, broker_command=""):
         super().__init__()
         self.transcript_path = transcript_path
         self.prompt_template = prompt_template
+        self.broker_command = broker_command
 
     def run(self):
         try:
@@ -62,6 +82,9 @@ class CleanupWorker(QObject):
             environment = os.environ.copy()
             # The cleanup subprocess has no reason to receive the recorder's provider key.
             environment.pop("SONIOX_API_KEY", None)
+            environment, report_command = account_broker.prepare(
+                environment, self.broker_command, "MeetingRecorder", "background"
+            )
             # An empty temporary cwd also prevents repository-local agent instructions
             # or plugins beside the transcript from becoming implicit model context.
             with tempfile.TemporaryDirectory(prefix="meeting-recorder-cleanup-") as cwd:
@@ -75,6 +98,8 @@ class CleanupWorker(QObject):
                         "--mcp-config", _EMPTY_MCP_CONFIG,
                         "--disable-slash-commands",
                         "--no-session-persistence",
+                        # json, not text: its modelUsage is what the usage report counts.
+                        "--output-format", "json",
                         "--setting-sources", "",
                         "--system-prompt", _SYSTEM_PROMPT,
                     ],
@@ -86,11 +111,15 @@ class CleanupWorker(QObject):
                     startupinfo=_get_startupinfo(),
                 )
 
-            if result.returncode != 0:
-                stderr = result.stderr.strip() if result.stderr else "unknown error"
-                raise RuntimeError(f"Claude CLI failed (code {result.returncode}): {stderr}")
+            reply, is_error, has_usage = _parse_result(result.stdout or "")
+            # A failed run still spent tokens, so its usage is reported before the outcome.
+            if report_command and has_usage:
+                account_broker.report(report_command, result.stdout)
+            if result.returncode != 0 or is_error:
+                detail = (result.stderr or "").strip() or reply or "unknown error"
+                raise RuntimeError(f"Claude CLI failed (code {result.returncode}): {detail}")
 
-            summary = (result.stdout or "").strip()
+            summary = reply
             if not summary:
                 raise RuntimeError("Claude returned an empty summary")
             # The model never receives filesystem tools. The application owns the one

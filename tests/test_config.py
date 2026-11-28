@@ -188,3 +188,16 @@ class TestLegacyOutputFolder:
         assert config.move_legacy_output_dir(cfg, legacy, current)
 
         assert cfg["output_dir"] == str(current)
+
+
+@pytest.mark.parametrize(
+    "stored", [{}, {"account_broker_command": 5}, {"account_broker_command": None}]
+)
+def test_account_broker_command_defaults_to_empty(stored):
+    assert config.validated_config(stored)["account_broker_command"] == ""
+
+
+def test_account_broker_command_keeps_a_string():
+    line = "broker --caller {caller} --purpose {purpose}"
+    cfg = config.validated_config({"account_broker_command": line})
+    assert cfg["account_broker_command"] == line

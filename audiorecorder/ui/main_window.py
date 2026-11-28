@@ -1508,7 +1508,10 @@ class MainWindow(QMainWindow):
         self._busy_kinds.pop(path, None)
         self._recording_list.set_processing(path, "", busy=False)
         self._refresh_list()
-        self._status_bar.showMessage(f"Saved: {os.path.basename(output)}", 8000)
+        if output:
+            self._status_bar.showMessage(f"Saved: {os.path.basename(output)}", 8000)
+        else:
+            self._status_bar.showMessage(f"No speech found: {os.path.basename(path)}", 8000)
 
     def _on_processing_failed(self, kind, path, error):
         self._busy_paths.discard(path)
@@ -1551,7 +1554,9 @@ class MainWindow(QMainWindow):
         if not overwrite and os.path.exists(os.path.splitext(path)[0] + ".summary.md"):
             return "summary-exists"
         worker = CleanupWorker(
-            transcript_path, self.config.get("summary_prompt", DEFAULT_SUMMARY_PROMPT)
+            transcript_path,
+            self.config.get("summary_prompt", DEFAULT_SUMMARY_PROMPT),
+            self.config.get("account_broker_command", ""),
         )
         self._busy_paths.add(path)
         self._busy_kinds[path] = "cleanup"

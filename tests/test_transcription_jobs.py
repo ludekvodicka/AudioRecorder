@@ -52,6 +52,22 @@ def test_recovery_reuses_remote_job_after_poll_failure(setup_worker, monkeypatch
     assert calls == ['upload', 'submit']
 
 
+def test_no_speech_completes_without_an_error_and_shows_in_the_list(setup_worker, monkeypatch):
+    from audiorecorder.recordings.manager import RecordingManager
+    from audiorecorder.transcription.jobs import NO_SPEECH
+
+    audio, calls, make = setup_worker
+    monkeypatch.setattr(SonioxClient, 'get_transcript', lambda self, job: [])
+    for _ in range(2):
+        worker = make()
+        worker.run()
+        assert (worker.errors, worker.results) == ([], [''])
+    assert calls == ['upload', 'submit']
+    assert not audio.with_suffix('.md').exists()
+    recording = RecordingManager(str(audio.parent)).scan()[0]
+    assert recording.transcription_status == NO_SPEECH
+
+
 def test_uncertain_submission_never_silently_submits_again(setup_worker, monkeypatch):
     audio, calls, make = setup_worker
     def uncertain(*args, **kwargs):
@@ -157,8 +173,10 @@ def test_checkpoint_follows_renamed_audio_and_can_resume(setup_worker, monkeypat
     from audiorecorder.recordings.manager import RecordingManager
 
     audio, calls, make = setup_worker
+    def offline(*args):
+        raise ConnectionError('offline')
     with monkeypatch.context() as patch:
-        patch.setattr(SonioxClient, 'get_transcript', lambda *args: [])
+        patch.setattr(SonioxClient, 'get_transcript', offline)
         make().run()
     renamed = RecordingManager(str(audio.parent)).rename(str(audio), 'renamed')
     worker = SonioxWorker('test-secret', renamed)

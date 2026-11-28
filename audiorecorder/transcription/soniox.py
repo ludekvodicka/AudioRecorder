@@ -2,11 +2,13 @@
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
+from audiorecorder.transcription.jobs import EmptyTranscript
 from audiorecorder.transcription.service import TranscriptionOptions, TranscriptionService
 
 
 class SonioxWorker(QObject):
     progress = pyqtSignal(str)
+    # The published transcript, or "" when Soniox found no speech: a result, not an error.
     completed = pyqtSignal(str)
     error = pyqtSignal(str)
 
@@ -21,6 +23,8 @@ class SonioxWorker(QObject):
     def run(self):
         try:
             result = self.service.run()
+        except EmptyTranscript:
+            self.completed.emit("")
         except Exception as error:
             self.error.emit(str(error))
         else:

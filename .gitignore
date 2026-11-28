@@ -1,7 +1,11 @@
+.axapp.json
+**/.atomix-shared.json
 .svn/
 .hg/
 .aidocs/
 .private/
+.checkpoints/
+.worktrees/
 .claude/
 .claude-home/
 CLAUDE.md
